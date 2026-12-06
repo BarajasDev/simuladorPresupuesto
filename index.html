@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simulador de Presupuesto</title>
+  <style>
+    /* =========================================================
+       [TEMA 1] VARIABLES EN :root
+       Se declaran una sola vez los colores, espacios y radios
+       y se reutilizan en todo el CSS con var(--nombre).
+       Si cambio un valor aquí, cambia en toda la página.
+       ========================================================= */
+    :root {
+      --color-fondo: #f4f6fb;
+      --color-superficie: #ffffff;
+      --color-texto: #1f2937;
+      --color-texto-suave: #6b7280;
+      --color-primario: #4f46e5;
+      --color-ingreso: #16a34a;
+      --color-gasto: #dc2626;
+      --color-borde: #e5e7eb;
+      --color-error-fondo: #fef2f2;
+      --radio: 12px;
+      --espacio: 16px;
+      --sombra: 0 4px 14px rgba(0, 0, 0, 0.06);
+      --fuente: "Segoe UI", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--fuente);
+      background: var(--color-fondo);
+      color: var(--color-texto);
+      padding: var(--espacio);
+    }
+
+    /* =========================================================
+       [TEMA 2] FLEXBOX (encabezado)
+       Flexbox acomoda elementos en UNA dimensión (fila o columna).
+       Aquí pone el título a la izquierda y la fecha a la derecha.
+       ========================================================= */
+    .encabezado {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--espacio);
+      max-width: 1100px;
+      margin: 0 auto var(--espacio);
+    }
+    .encabezado h1 { font-size: 1.6rem; color: var(--color-primario); }
+    .encabezado p { color: var(--color-texto-suave); }
+
+    /* =========================================================
+       [TEMA 3] CSS GRID (distribución general)
+       Grid acomoda elementos en DOS dimensiones (filas y columnas).
+       .resumen: 3 tarjetas en columnas iguales.
+       .contenido: formulario a la izquierda, historial a la derecha.
+       ========================================================= */
+    .resumen {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: var(--espacio);
+      max-width: 1100px;
+      margin: 0 auto var(--espacio);
+    }
+    .contenido {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: var(--espacio);
+      max-width: 1100px;
+      margin: 0 auto;
+      align-items: start;
+    }
+
+    .tarjeta {
+      background: var(--color-superficie);
+      border-radius: var(--radio);
+      box-shadow: var(--sombra);
+      padding: var(--espacio);
+    }
+    .tarjeta h2 { font-size: 1.1rem; margin-bottom: var(--espacio); }
+
+    .resumen .tarjeta span { color: var(--color-texto-suave); font-size: 0.9rem; }
+    .resumen .tarjeta strong { display: block; font-size: 1.6rem; margin-top: 6px; }
+    .monto-ingreso { color: var(--color-ingreso); }
+    .monto-gasto   { color: var(--color-gasto); }
+    .saldo-negativo { color: var(--color-gasto); }
+
+    /* Formulario: Flexbox en columna */
+    form { display: flex; flex-direction: column; gap: 12px; }
+    label { font-size: 0.9rem; font-weight: 600; }
+    input, select {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid var(--color-borde);
+      border-radius: 8px;
+      font-family: var(--fuente);
+      font-size: 0.95rem;
+      margin-top: 4px;
+    }
+    input.invalido, select.invalido {
+      border-color: var(--color-gasto);
+      background: var(--color-error-fondo);
+    }
+    .mensaje-error {
+      color: var(--color-gasto);
+      font-size: 0.8rem;
+      min-height: 1em;
+      display: block;
+      margin-top: 4px;
+    }
+    .aviso {
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      display: none;
+    }
+    .aviso.visible { display: block; }
+    .aviso.exito { background: #f0fdf4; color: var(--color-ingreso); }
+
+    button {
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      background: var(--color-primario);
+      color: #fff;
+      font-family: var(--fuente);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.9; }
+    .btn-secundario { background: var(--color-texto-suave); }
+    .btn-eliminar { background: transparent; color: var(--color-gasto); font-size: 1.1rem; padding: 4px 8px; }
+
+    /* Barra de filtros del historial: Flexbox en fila */
+    .filtros {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: var(--espacio);
+    }
+    .filtros button { background: var(--color-fondo); color: var(--color-texto); }
+    .filtros button.activo { background: var(--color-primario); color: #fff; }
+
+    /* Cada movimiento del historial: Flexbox en fila */
+    .lista { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    .movimiento {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--espacio);
+      padding: 10px 12px;
+      border: 1px solid var(--color-borde);
+      border-left: 5px solid var(--color-borde);
+      border-radius: 8px;
+    }
+    .movimiento.ingreso { border-left-color: var(--color-ingreso); }
+    .movimiento.gasto   { border-left-color: var(--color-gasto); }
+    .movimiento .info { display: flex; flex-direction: column; }
+    .movimiento .info small { color: var(--color-texto-suave); }
+    .movimiento .derecha { display: flex; align-items: center; gap: 8px; }
+    .vacio { color: var(--color-texto-suave); text-align: center; padding: 20px; }
+
+    /* Responsivo: en pantallas chicas todo pasa a una sola columna */
+    @media (max-width: 760px) {
+      .resumen, .contenido { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="encabezado">
+    <h1>Simulador de Presupuesto</h1>
+    <p id="fecha-hoy"></p>
+  </header>
+
+  <!-- Tarjetas de resumen (acomodadas con CSS Grid) -->
+  <section class="resumen">
+    <article class="tarjeta">
+      <span>Ingresos</span>
+      <strong id="total-ingresos" class="monto-ingreso">$0.00</strong>
+    </article>
+    <article class="tarjeta">
+      <span>Gastos</span>
+      <strong id="total-gastos" class="monto-gasto">$0.00</strong>
+    </article>
+    <article class="tarjeta">
+      <span>Saldo</span>
+      <strong id="saldo">$0.00</strong>
+    </article>
+  </section>
+
+  <main class="contenido">
+    <!-- Formulario para registrar movimientos -->
+    <section class="tarjeta">
+      <h2>Nuevo movimiento</h2>
+      <form id="formulario" novalidate>
+        <div>
+          <label for="descripcion">Descripción</label>
+          <input type="text" id="descripcion" placeholder="Ej. Pago de nómina">
+          <small class="mensaje-error" id="error-descripcion"></small>
+        </div>
+        <div>
+          <label for="monto">Monto</label>
+          <input type="number" id="monto" placeholder="0.00" step="0.01">
+          <small class="mensaje-error" id="error-monto"></small>
+        </div>
+        <div>
+          <label for="tipo">Tipo</label>
+          <select id="tipo">
+            <option value="">-- Selecciona --</option>
+            <option value="ingreso">Ingreso</option>
+            <option value="gasto">Gasto</option>
+          </select>
+          <small class="mensaje-error" id="error-tipo"></small>
+        </div>
+        <button type="submit">Agregar</button>
+        <div class="aviso" id="aviso"></div>
+      </form>
+    </section>
+
+    <!-- Historial de movimientos -->
+    <section class="tarjeta">
+      <h2>Historial</h2>
+      <div class="filtros">
+        <button type="button" class="activo" data-filtro="todos">Todos</button>
+        <button type="button" data-filtro="ingreso">Ingresos</button>
+        <button type="button" data-filtro="gasto">Gastos</button>
+        <button type="button" class="btn-secundario" id="btn-borrar-todo">Borrar todo</button>
+      </div>
+      <ul class="lista" id="lista"></ul>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================
+    // [TEMA 6] localStorage CON JSON
+    // localStorage solo guarda TEXTO. Por eso:
+    //   - Para guardar:  JSON.stringify(arreglo) -> texto
+    //   - Para leer:     JSON.parse(texto)       -> arreglo
+    // La información sigue ahí aunque se cierre o recargue la página.
+    // =========================================================
+    const CLAVE_STORAGE = "simulador_presupuesto_movimientos";
+
+    function cargarMovimientos() {
+      const texto = localStorage.getItem(CLAVE_STORAGE);
+      if (!texto) return [];
+      try {
+        return JSON.parse(texto);
+      } catch (error) {
+        // Si el texto guardado está dañado, se empieza con una lista vacía
+        return [];
+      }
+    }
+
+    function guardarMovimientos() {
+      localStorage.setItem(CLAVE_STORAGE, JSON.stringify(movimientos));
+    }
+
+    // Estado de la aplicación
+    let movimientos = cargarMovimientos();
+    let filtroActual = "todos";
+
+    // Referencias al DOM
+    const formulario = document.getElementById("formulario");
+    const inputDescripcion = document.getElementById("descripcion");
+    const inputMonto = document.getElementById("monto");
+    const selectTipo = document.getElementById("tipo");
+    const lista = document.getElementById("lista");
+    const aviso = document.getElementById("aviso");
+
+    const formatoMoneda = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" });
+
+    document.getElementById("fecha-hoy").textContent =
+      new Date().toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+    // =========================================================
+    // [TEMA 5] VALIDACIÓN SIN alert()
+    // En lugar de una ventana alert(), los errores se muestran
+    // debajo de cada campo (texto rojo + borde rojo).
+    // Así el usuario ve exactamente qué corregir sin interrumpirlo.
+    // =========================================================
+    function mostrarError(campo, idError, mensaje) {
+      campo.classList.add("invalido");
+      document.getElementById(idError).textContent = mensaje;
+    }
+
+    function limpiarError(campo, idError) {
+      campo.classList.remove("invalido");
+      document.getElementById(idError).textContent = "";
+    }
+
+    function validarFormulario() {
+      let esValido = true;
+      const descripcion = inputDescripcion.value.trim();
+      const monto = Number(inputMonto.value);
+
+      if (descripcion === "") {
+        mostrarError(inputDescripcion, "error-descripcion", "Escribe una descripción.");
+        esValido = false;
+      } else if (descripcion.length < 3) {
+        mostrarError(inputDescripcion, "error-descripcion", "Debe tener al menos 3 caracteres.");
+        esValido = false;
+      } else {
+        limpiarError(inputDescripcion, "error-descripcion");
+      }
+
+      if (inputMonto.value === "" || isNaN(monto) || monto <= 0) {
+        mostrarError(inputMonto, "error-monto", "Ingresa un monto mayor a 0.");
+        esValido = false;
+      } else {
+        limpiarError(inputMonto, "error-monto");
+      }
+
+      if (selectTipo.value === "") {
+        mostrarError(selectTipo, "error-tipo", "Selecciona si es ingreso o gasto.");
+        esValido = false;
+      } else {
+        limpiarError(selectTipo, "error-tipo");
+      }
+
+      return esValido;
+    }
+
+    function mostrarAviso(mensaje) {
+      aviso.textContent = mensaje;
+      aviso.className = "aviso exito visible";
+      setTimeout(() => aviso.classList.remove("visible"), 2500);
+    }
+
+    // =========================================================
+    // [TEMA 4] .map() / .filter() / .reduce()
+    // - .filter(): crea un arreglo nuevo solo con los elementos
+    //              que cumplen una condición.
+    // - .map():    transforma cada elemento en otra cosa
+    //              (aquí, cada movimiento en su HTML <li>).
+    // - .reduce(): recorre el arreglo y lo "reduce" a un solo
+    //              valor (aquí, la suma de los montos).
+    // =========================================================
+    function calcularTotales() {
+      // .filter() + .reduce(): total de ingresos
+      const ingresos = movimientos
+        .filter(mov => mov.tipo === "ingreso")
+        .reduce((acumulado, mov) => acumulado + mov.monto, 0);
+
+      // .filter() + .reduce(): total de gastos
+      const gastos = movimientos
+        .filter(mov => mov.tipo === "gasto")
+        .reduce((acumulado, mov) => acumulado + mov.monto, 0);
+
+      const saldo = ingresos - gastos;
+
+      document.getElementById("total-ingresos").textContent = formatoMoneda.format(ingresos);
+      document.getElementById("total-gastos").textContent = formatoMoneda.format(gastos);
+      const elSaldo = document.getElementById("saldo");
+      elSaldo.textContent = formatoMoneda.format(saldo);
+      elSaldo.classList.toggle("saldo-negativo", saldo < 0);
+    }
+
+    function renderizarHistorial() {
+      // .filter(): solo los movimientos del filtro elegido
+      const visibles = movimientos.filter(mov =>
+        filtroActual === "todos" ? true : mov.tipo === filtroActual
+      );
+
+      if (visibles.length === 0) {
+        lista.innerHTML = '<li class="vacio">No hay movimientos para mostrar.</li>';
+        return;
+      }
+
+      // .map(): convierte cada movimiento en un <li> y luego se unen con join("")
+      lista.innerHTML = visibles.map(mov => `
+        <li class="movimiento ${mov.tipo}">
+          <div class="info">
+            <strong>${escaparHTML(mov.descripcion)}</strong>
+            <small>${mov.fecha}</small>
+          </div>
+          <div class="derecha">
+            <strong class="${mov.tipo === "ingreso" ? "monto-ingreso" : "monto-gasto"}">
+              ${mov.tipo === "ingreso" ? "+" : "-"}${formatoMoneda.format(mov.monto)}
+            </strong>
+            <button type="button" class="btn-eliminar" data-id="${mov.id}" title="Eliminar">✕</button>
+          </div>
+        </li>
+      `).join("");
+    }
+
+    // Evita que un texto escrito por el usuario se interprete como HTML
+    function escaparHTML(texto) {
+      const div = document.createElement("div");
+      div.textContent = texto;
+      return div.innerHTML;
+    }
+
+    function actualizarPantalla() {
+      calcularTotales();
+      renderizarHistorial();
+    }
+
+    // ---------- Eventos ----------
+    formulario.addEventListener("submit", evento => {
+      evento.preventDefault();
+      if (!validarFormulario()) return;
+
+      const nuevo = {
+        id: Date.now(),
+        descripcion: inputDescripcion.value.trim(),
+        monto: Number(inputMonto.value),
+        tipo: selectTipo.value,
+        fecha: new Date().toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" })
+      };
+
+      movimientos.unshift(nuevo);   // el más reciente arriba
+      guardarMovimientos();         // [TEMA 6] se guarda en localStorage
+      actualizarPantalla();
+      formulario.reset();
+      mostrarAviso("Movimiento agregado correctamente.");
+    });
+
+    // Quita el error en cuanto el usuario corrige el campo
+    inputDescripcion.addEventListener("input", () => limpiarError(inputDescripcion, "error-descripcion"));
+    inputMonto.addEventListener("input", () => limpiarError(inputMonto, "error-monto"));
+    selectTipo.addEventListener("change", () => limpiarError(selectTipo, "error-tipo"));
+
+    // Eliminar un movimiento: .filter() deja todos menos el del id elegido
+    lista.addEventListener("click", evento => {
+      const boton = evento.target.closest(".btn-eliminar");
+      if (!boton) return;
+      const id = Number(boton.dataset.id);
+      movimientos = movimientos.filter(mov => mov.id !== id);
+      guardarMovimientos();
+      actualizarPantalla();
+    });
+
+    // Botones de filtro
+    document.querySelectorAll("[data-filtro]").forEach(boton => {
+      boton.addEventListener("click", () => {
+        filtroActual = boton.dataset.filtro;
+        document.querySelectorAll("[data-filtro]").forEach(b => b.classList.remove("activo"));
+        boton.classList.add("activo");
+        renderizarHistorial();
+      });
+    });
+
+    // Borrar todo el historial
+    document.getElementById("btn-borrar-todo").addEventListener("click", () => {
+      movimientos = [];
+      localStorage.removeItem(CLAVE_STORAGE);
+      actualizarPantalla();
+      mostrarAviso("Historial borrado.");
+    });
+
+    // Al abrir la página se pinta lo que ya estaba guardado
+    actualizarPantalla();
+  </script>
+</body>
+</html>
